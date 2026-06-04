@@ -1,0 +1,694 @@
+
+<![CDATA[
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta property="og:title" content="TPC Blended Delivery Equity Calculator">
+    <meta property="og:description" content="Interactive calculator for fair distribution of blended delivery hours across colleges">
+    <meta property="og:image" content="https://cdn.simulationtheory.ai/gasset/?asset=img&prompt=spreadsheet calculator dashboard&w=64&h=64&style=professional">
+    <meta property="og:type" content="website">
+    <meta name="description" content="Interactive calculator for fair distribution of blended delivery hours across colleges">
+    <link rel="icon" href="https://cdn.simulationtheory.ai/gasset/?asset=img&prompt=blue calculator icon&w=64&h=64&style=professional">
+    <title>TPC Blended Delivery Equity Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/chat/cdn/papaparse.min.js"></script>
+</head>
+<body class="bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-gray-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <header class="mb-8">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3 mb-3">
+                <div class="w-12 h-12 rounded-2xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-2xl" aria-hidden="true">🧮</div>
+                <div>
+                    <h1 class="text-3xl sm:text-4xl font-bold text-white tracking-tight">TPC Blended Delivery Equity Calculator</h1>
+                    <p class="text-gray-400 mt-1">Fair distribution of blended delivery hours across home and visiting colleges</p>
+                </div>
+            </div>
+            <div class="bg-blue-950/50 border border-blue-700/60 rounded-xl p-4 text-sm text-blue-100">
+                <p><span class="font-bold text-white">Shared understanding:</span> this tool calculates each college’s fair claimable hours from student numbers, applies a small-cohort equity uplift where needed, then spreads those hours across the teaching weeks. Visiting colleges can have zero-hour weeks where the allocation is better delivered in blocks rather than every single week.</p>
+            </div>
+        </header>
+
+        <main>
+            <section class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                <div class="lg:col-span-2">
+                    <div class="bg-slate-800/90 rounded-2xl shadow-2xl p-6 border border-slate-700 mb-6">
+                        <h2 class="text-2xl font-bold text-white mb-6 flex items-center gap-3">
+                            <span class="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-400/30 flex items-center justify-center" aria-hidden="true">⚙️</span>
+                            Unit Configuration
+                        </h2>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="unitNumber" class="block text-sm font-semibold text-gray-300 mb-2">Unit Number</label>
+                                <input
+                                    type="text"
+                                    id="unitNumber"
+                                    class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2.5 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                                    placeholder="e.g., U001"
+                                    value=""
+                                >
+                            </div>
+                            <div>
+                                <label for="unitName" class="block text-sm font-semibold text-gray-300 mb-2">Unit Name</label>
+                                <input
+                                    type="text"
+                                    id="unitName"
+                                    class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2.5 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                                    placeholder="e.g., Introduction to Biology"
+                                    value=""
+                                >
+                            </div>
+                            <div>
+                                <label for="hoursPerWeek" class="block text-sm font-semibold text-gray-300 mb-2">Hours Delivered Per Week</label>
+                                <input
+                                    type="number"
+                                    id="hoursPerWeek"
+                                    class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2.5 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                                    placeholder="e.g., 8"
+                                    value="8"
+                                    min="1"
+                                    max="40"
+                                >
+                            </div>
+                            <div>
+                                <label for="numWeeks" class="block text-sm font-semibold text-gray-300 mb-2">Number of Delivery Weeks</label>
+                                <input
+                                    type="number"
+                                    id="numWeeks"
+                                    class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2.5 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                                    placeholder="e.g., 18"
+                                    value="18"
+                                    min="1"
+                                    max="52"
+                                >
+                            </div>
+                        </div>
+
+                        <div class="mt-5 bg-slate-900/50 border border-slate-700 rounded-xl p-4">
+                            <h3 class="text-sm font-bold text-white mb-2">Automatic equity rule</h3>
+                            <p class="text-sm text-gray-300 leading-relaxed">The first college entered is treated as the home college. All other colleges are treated as visiting colleges. The small-cohort threshold is recalculated from the average number of students across active colleges each time you calculate.</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-800/90 rounded-2xl shadow-2xl p-6 border border-slate-700">
+                        <h2 class="text-2xl font-bold text-white mb-6 flex items-center gap-3">
+                            <span class="w-9 h-9 rounded-xl bg-green-500/20 border border-green-400/30 flex items-center justify-center" aria-hidden="true">🏫</span>
+                            College Data Entry
+                        </h2>
+
+                        <div id="collegeInputs" class="space-y-4"></div>
+
+                        <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <button id="calculateBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 shadow-lg hover:shadow-blue-900/30">
+                                <span aria-hidden="true">🧮</span>
+                                Calculate Allocation
+                            </button>
+                            <button id="exportBtn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 shadow-lg hover:shadow-green-900/30">
+                                <span aria-hidden="true">⬇️</span>
+                                Export CSV
+                            </button>
+                        </div>
+
+                        <div id="messageBox" class="hidden mt-4 rounded-xl border px-4 py-3 text-sm"></div>
+                    </div>
+                </div>
+
+                <aside class="space-y-4">
+                    <div class="bg-gradient-to-br from-blue-900 to-blue-800 rounded-2xl shadow-xl p-6 border border-blue-700">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="text-blue-200" aria-hidden="true">👥</span>
+                            <p class="text-blue-100 text-sm">Total Students</p>
+                        </div>
+                        <p class="text-3xl font-bold text-white" id="totalStudents">0</p>
+                    </div>
+
+                    <div class="bg-gradient-to-br from-purple-900 to-purple-800 rounded-2xl shadow-xl p-6 border border-purple-700">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="text-purple-200" aria-hidden="true">⏱️</span>
+                            <p class="text-purple-100 text-sm">Total Hours to Claim</p>
+                        </div>
+                        <p class="text-3xl font-bold text-white" id="totalHours">0</p>
+                    </div>
+
+                    <div class="bg-gradient-to-br from-amber-900 to-amber-800 rounded-2xl shadow-xl p-6 border border-amber-700">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="text-amber-200" aria-hidden="true">📊</span>
+                            <p class="text-amber-100 text-sm">Colleges</p>
+                        </div>
+                        <p class="text-3xl font-bold text-white" id="collegeCount">0</p>
+                    </div>
+
+                    <div class="bg-gradient-to-br from-emerald-900 to-emerald-800 rounded-2xl shadow-xl p-6 border border-emerald-700">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="text-emerald-200" aria-hidden="true">⚖️</span>
+                            <p class="text-emerald-100 text-sm">Current Small-Cohort Threshold</p>
+                        </div>
+                        <p class="text-3xl font-bold text-white" id="dynamicThreshold">0</p>
+                    </div>
+
+                    <div class="bg-slate-800/90 rounded-2xl shadow-xl p-5 border border-slate-700">
+                        <h3 class="text-lg font-bold text-white mb-3">Allocation Rule</h3>
+                        <p class="text-sm text-gray-300 leading-relaxed">The calculator gives every college its weighted share of the total delivery hours. The first college is the home college. Visiting colleges below the live threshold receive an automatic 1.2x uplift. The weekly schedule includes a total row so teachers can check the TPD entries week by week.</p>
+                    </div>
+                </aside>
+            </section>
+
+            <section class="bg-slate-800/90 rounded-2xl shadow-2xl p-6 border border-slate-700 mb-8">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-6">
+                    <h2 class="text-2xl font-bold text-white flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-yellow-500/20 border border-yellow-400/30 flex items-center justify-center" aria-hidden="true">📋</span>
+                        Equity Allocation Results
+                    </h2>
+                    <p class="text-sm text-gray-400">Shows how the total claimable hours are split across colleges.</p>
+                </div>
+
+                <div class="overflow-x-auto rounded-xl border border-slate-700">
+                    <table class="w-full min-w-[760px] text-sm border-collapse">
+                        <thead class="bg-slate-900/80">
+                            <tr class="border-b border-slate-700">
+                                <th class="text-left py-3 px-4 font-bold text-gray-200">College</th>
+                                <th class="text-center py-3 px-4 font-bold text-gray-200">Students</th>
+                                <th class="text-center py-3 px-4 font-bold text-gray-200">% Share</th>
+                                <th class="text-center py-3 px-4 font-bold text-gray-200">Equity Factor</th>
+                                <th class="text-center py-3 px-4 font-bold text-gray-200">Weighted %</th>
+                                <th class="text-center py-3 px-4 font-bold text-gray-200">Hours to Claim</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultsTable" class="divide-y divide-slate-700">
+                            <tr>
+                                <td colspan="6" class="py-8 px-4 text-center text-gray-400">Enter college data and calculate to see results.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="bg-slate-800/90 rounded-2xl shadow-2xl p-6 border border-slate-700 mb-8">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-6">
+                    <h2 class="text-2xl font-bold text-white flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/30 flex items-center justify-center" aria-hidden="true">🗓️</span>
+                        Week-by-Week Claiming Schedule
+                    </h2>
+                    <p class="text-sm text-gray-400">Use this table to enter the teacher’s TPD claim for each delivery week.</p>
+                </div>
+
+                <div class="overflow-x-auto rounded-xl border border-slate-700">
+                    <table class="w-full text-sm border-collapse" id="weeklyScheduleTable">
+                        <thead class="bg-slate-900/80">
+                            <tr id="weekHeaderRow" class="border-b border-slate-700">
+                                <th class="sticky left-0 z-10 bg-slate-900 text-left py-3 px-4 font-bold text-gray-200 min-w-[220px]">College</th>
+                            </tr>
+                        </thead>
+                        <tbody id="weeklyTable" class="divide-y divide-slate-700">
+                            <tr>
+                                <td class="py-8 px-4 text-center text-gray-400">Enter college data and calculate to see the weekly schedule.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="bg-slate-800/90 rounded-2xl shadow-2xl p-6 border border-slate-700">
+                <h2 class="text-xl font-bold text-white mb-4 flex items-center gap-3">
+                    <span class="w-8 h-8 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center" aria-hidden="true">ℹ️</span>
+                    What needs to happen
+                </h2>
+                <ol class="space-y-3 text-gray-300 list-decimal list-inside">
+                    <li><span class="font-semibold text-white">Enter the unit details</span> so the exported CSV can be identified later.</li>
+                    <li><span class="font-semibold text-white">Enter the weekly teaching hours and number of delivery weeks</span> so the calculator knows the total hours available to distribute.</li>
+                    <li><span class="font-semibold text-white">Enter the home college first</span>, then add each visiting college underneath with its student count.</li>
+                    <li><span class="font-semibold text-white">Calculate the allocation</span> so each college receives its weighted share, with the automatic uplift applied to small visiting cohorts.</li>
+                    <li><span class="font-semibold text-white">Review the weekly schedule</span>. The total row shows what the teacher’s TPD should add up to each week.</li>
+                    <li><span class="font-semibold text-white">Export the CSV</span> once the allocation looks right, then use that file as the claiming/planning record.</li>
+                </ol>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const defaultColleges = [
+            { name: 'Home College', students: 0 },
+            { name: 'Visiting College A', students: 0 },
+            { name: 'Visiting College B', students: 0 },
+            { name: 'Visiting College C', students: 0 },
+            { name: 'Visiting College D', students: 0 }
+        ];
+
+        const automaticSmallCohortFactor = 1.2;
+        let colleges = JSON.parse(JSON.stringify(defaultColleges));
+        let results = [];
+        let currentDynamicThreshold = 0;
+
+        function getElement(id) {
+            return document.getElementById(id);
+        }
+
+        function escapeHtml(value) {
+            return String(value)
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+        }
+
+        function toSafeInteger(value, fallback, min, max) {
+            const parsed = Number.parseInt(value, 10);
+            if (Number.isNaN(parsed)) return fallback;
+            return Math.min(Math.max(parsed, min), max);
+        }
+
+        function showMessage(message, type) {
+            const messageBox = getElement('messageBox');
+            const isError = type === 'error';
+            messageBox.className = isError
+                ? 'mt-4 rounded-xl border border-red-500/50 bg-red-950/60 px-4 py-3 text-sm text-red-100'
+                : 'mt-4 rounded-xl border border-green-500/50 bg-green-950/60 px-4 py-3 text-sm text-green-100';
+            messageBox.textContent = message;
+            messageBox.classList.remove('hidden');
+        }
+
+        function clearMessage() {
+            const messageBox = getElement('messageBox');
+            messageBox.textContent = '';
+            messageBox.classList.add('hidden');
+        }
+
+        function getCollegeTypeByIndex(index) {
+            return index === 0 ? 'home' : 'visiting';
+        }
+
+        function calculateDynamicThreshold(activeColleges) {
+            if (!activeColleges.length) return 0;
+            const totalStudents = activeColleges.reduce((sum, college) => sum + college.students, 0);
+            const averageStudents = totalStudents / activeColleges.length;
+            return Math.max(1, Math.ceil(averageStudents));
+        }
+
+        function syncCollegesFromInputs() {
+            document.querySelectorAll('.college-name').forEach(input => {
+                const index = Number.parseInt(input.dataset.index, 10);
+                if (colleges[index]) colleges[index].name = input.value.trim() || `College ${index + 1}`;
+            });
+
+            document.querySelectorAll('.college-students').forEach(input => {
+                const index = Number.parseInt(input.dataset.index, 10);
+                if (colleges[index]) colleges[index].students = toSafeInteger(input.value, 0, 0, 10000);
+            });
+        }
+
+        function initializeInputs() {
+            const container = getElement('collegeInputs');
+            container.innerHTML = '';
+
+            colleges.forEach((college, index) => {
+                const div = document.createElement('div');
+                const collegeType = getCollegeTypeByIndex(index);
+                div.className = 'grid grid-cols-1 md:grid-cols-[1.5fr_0.8fr_0.8fr_auto] gap-3 items-end bg-slate-900/40 border border-slate-700 rounded-xl p-4';
+                div.innerHTML = `
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-300 mb-2" for="collegeName${index}">College Name</label>
+                        <input
+                            type="text"
+                            id="collegeName${index}"
+                            class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2.5 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all college-name"
+                            placeholder="College name"
+                            value="${escapeHtml(college.name)}"
+                            data-index="${index}"
+                        >
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-300 mb-2" for="collegeStudents${index}">Students</label>
+                        <input
+                            type="number"
+                            id="collegeStudents${index}"
+                            class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2.5 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all college-students"
+                            placeholder="0"
+                            value="${escapeHtml(college.students)}"
+                            min="0"
+                            data-index="${index}"
+                        >
+                    </div>
+                    <div>
+                        <span class="block text-sm font-semibold text-gray-300 mb-2">Type</span>
+                        <div class="${collegeType === 'home' ? 'bg-blue-500/20 text-blue-200 border-blue-400/30' : 'bg-cyan-500/20 text-cyan-200 border-cyan-400/30'} border rounded-lg px-3 py-2.5 font-bold text-sm text-center">
+                            ${collegeType === 'home' ? 'Home' : 'Visiting'}
+                        </div>
+                    </div>
+                    <button class="remove-college-btn bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 px-4 rounded-lg transition-all duration-300 ${index === 0 ? 'opacity-50 cursor-not-allowed' : ''}" data-index="${index}" type="button" title="Remove college" ${index === 0 ? 'disabled' : ''}>
+                        Remove
+                    </button>
+                `;
+                container.appendChild(div);
+
+                div.querySelector('.college-name').addEventListener('input', event => {
+                    colleges[index].name = event.target.value.trim() || `College ${index + 1}`;
+                });
+
+                div.querySelector('.college-students').addEventListener('input', event => {
+                    colleges[index].students = toSafeInteger(event.target.value, 0, 0, 10000);
+                });
+
+                div.querySelector('.remove-college-btn').addEventListener('click', () => {
+                    if (index === 0) {
+                        showMessage('The first college is the home college and cannot be removed.', 'error');
+                        return;
+                    }
+                    colleges.splice(index, 1);
+                    initializeInputs();
+                    calculateAllocation(false);
+                });
+            });
+
+            const addBtn = document.createElement('button');
+            addBtn.className = 'mt-4 bg-purple-600 hover:bg-purple-700 text-white font-bold py-2.5 px-4 rounded-xl transition-all duration-300 flex items-center gap-2';
+            addBtn.type = 'button';
+            addBtn.innerHTML = '<span aria-hidden="true">➕</span> Add Visiting College';
+            addBtn.addEventListener('click', () => {
+                syncCollegesFromInputs();
+                colleges.push({ name: `Visiting College ${colleges.length}`, students: 0 });
+                initializeInputs();
+            });
+            container.appendChild(addBtn);
+
+            getElement('collegeCount').textContent = colleges.length;
+        }
+
+        function allocateWeeklySchedule(resultRows, hoursPerWeek, numWeeks) {
+            const remaining = resultRows.map(result => result.hoursToClaim);
+            const schedule = resultRows.map(() => Array.from({ length: numWeeks }, () => 0));
+
+            for (let weekIndex = 0; weekIndex < numWeeks; weekIndex++) {
+                const remainingWeeks = numWeeks - weekIndex;
+                let weekHoursRemaining = hoursPerWeek;
+                const candidateRows = remaining.map((hoursLeft, rowIndex) => {
+                    const ideal = remainingWeeks > 0 ? hoursLeft / remainingWeeks : 0;
+                    const base = Math.min(hoursLeft, Math.floor(ideal));
+                    return {
+                        rowIndex,
+                        hoursLeft,
+                        ideal,
+                        base,
+                        fraction: ideal - base
+                    };
+                });
+
+                candidateRows.forEach(candidate => {
+                    if (candidate.base > 0 && weekHoursRemaining > 0) {
+                        const allocated = Math.min(candidate.base, candidate.hoursLeft, weekHoursRemaining);
+                        schedule[candidate.rowIndex][weekIndex] += allocated;
+                        remaining[candidate.rowIndex] -= allocated;
+                        weekHoursRemaining -= allocated;
+                    }
+                });
+
+                const sortedCandidates = candidateRows
+                    .filter(candidate => remaining[candidate.rowIndex] > 0)
+                    .sort((a, b) => {
+                        if (b.fraction !== a.fraction) return b.fraction - a.fraction;
+                        if (remaining[b.rowIndex] !== remaining[a.rowIndex]) return remaining[b.rowIndex] - remaining[a.rowIndex];
+                        return a.rowIndex - b.rowIndex;
+                    });
+
+                let safetyCounter = 0;
+                while (weekHoursRemaining > 0 && sortedCandidates.length > 0 && safetyCounter < 100000) {
+                    const candidate = sortedCandidates[safetyCounter % sortedCandidates.length];
+                    if (remaining[candidate.rowIndex] > 0) {
+                        schedule[candidate.rowIndex][weekIndex] += 1;
+                        remaining[candidate.rowIndex] -= 1;
+                        weekHoursRemaining -= 1;
+                    }
+                    safetyCounter += 1;
+                }
+            }
+
+            return schedule;
+        }
+
+        function calculateAllocation(showSuccess = true) {
+            clearMessage();
+            syncCollegesFromInputs();
+
+            const hoursPerWeek = toSafeInteger(getElement('hoursPerWeek').value, 8, 1, 40);
+            const numWeeks = toSafeInteger(getElement('numWeeks').value, 18, 1, 52);
+
+            getElement('hoursPerWeek').value = hoursPerWeek;
+            getElement('numWeeks').value = numWeeks;
+
+            const activeColleges = colleges
+                .map((college, index) => ({
+                    name: college.name,
+                    students: college.students,
+                    originalIndex: index,
+                    type: getCollegeTypeByIndex(index)
+                }))
+                .filter(college => college.students > 0);
+
+            const totalStudents = activeColleges.reduce((sum, college) => sum + college.students, 0);
+            const totalAvailableHours = hoursPerWeek * numWeeks;
+
+            if (totalStudents === 0) {
+                results = [];
+                currentDynamicThreshold = 0;
+                updateDisplay();
+                showMessage('Please enter student numbers for at least one college.', 'error');
+                return;
+            }
+
+            currentDynamicThreshold = calculateDynamicThreshold(activeColleges);
+
+            const weightedBaseTotal = activeColleges.reduce((sum, college) => {
+                const percentShare = college.students / totalStudents;
+                const equityFactor = college.type === 'visiting' && college.students < currentDynamicThreshold ? automaticSmallCohortFactor : 1;
+                return sum + (percentShare * equityFactor);
+            }, 0);
+
+            let roundedTotal = 0;
+
+            results = activeColleges.map(college => {
+                const percentShare = college.students / totalStudents;
+                const equityFactor = college.type === 'visiting' && college.students < currentDynamicThreshold ? automaticSmallCohortFactor : 1;
+                const weightedPercent = weightedBaseTotal > 0 ? (percentShare * equityFactor) / weightedBaseTotal : 0;
+                const exactHours = weightedPercent * totalAvailableHours;
+                const roundedHours = Math.floor(exactHours);
+
+                roundedTotal += roundedHours;
+
+                return {
+                    name: college.name,
+                    type: college.type,
+                    students: college.students,
+                    percentShare,
+                    equityFactor,
+                    weightedPercent,
+                    exactHours,
+                    hoursToClaim: roundedHours,
+                    hoursPerWeek,
+                    numWeeks,
+                    weeklyHours: []
+                };
+            });
+
+            let remainingHours = totalAvailableHours - roundedTotal;
+            const sortedByRemainder = [...results].sort((a, b) => (b.exactHours - Math.floor(b.exactHours)) - (a.exactHours - Math.floor(a.exactHours)));
+
+            for (let i = 0; i < remainingHours; i++) {
+                sortedByRemainder[i % sortedByRemainder.length].hoursToClaim += 1;
+            }
+
+            const weeklySchedule = allocateWeeklySchedule(results, hoursPerWeek, numWeeks);
+
+            results.forEach((result, index) => {
+                result.weeklyHours = weeklySchedule[index];
+                result.percentShareDisplay = (result.percentShare * 100).toFixed(2);
+                result.equityFactorDisplay = result.equityFactor.toFixed(1);
+                result.weightedPercentDisplay = (result.weightedPercent * 100).toFixed(2);
+            });
+
+            updateDisplay();
+
+            if (showSuccess) {
+                showMessage('Allocation calculated successfully. The weekly total row now shows what the teacher’s TPD should add up to each week.', 'success');
+            }
+        }
+
+        function updateDisplay() {
+            const totalStudents = colleges.reduce((sum, college) => sum + college.students, 0);
+            const totalHours = results.reduce((sum, result) => sum + result.hoursToClaim, 0);
+            const numWeeks = toSafeInteger(getElement('numWeeks').value, 18, 1, 52);
+            const hoursPerWeek = toSafeInteger(getElement('hoursPerWeek').value, 8, 1, 40);
+
+            getElement('totalStudents').textContent = totalStudents;
+            getElement('totalHours').textContent = totalHours;
+            getElement('collegeCount').textContent = colleges.length;
+            getElement('dynamicThreshold').textContent = currentDynamicThreshold || 0;
+
+            const resultsTable = getElement('resultsTable');
+
+            if (results.length === 0) {
+                resultsTable.innerHTML = '<tr><td colspan="6" class="py-8 px-4 text-center text-gray-400">Enter college data and calculate to see results.</td></tr>';
+            } else {
+                resultsTable.innerHTML = results.map(result => `
+                    <tr class="hover:bg-slate-700/70 transition-colors">
+                        <td class="py-3 px-4 text-gray-100 font-semibold">
+                            <div class="flex flex-col">
+                                <span>${escapeHtml(result.name)}</span>
+                                <span class="text-xs ${result.type === 'home' ? 'text-blue-300' : 'text-cyan-300'}">${result.type === 'home' ? 'Home college' : 'Visiting college'}</span>
+                            </div>
+                        </td>
+                        <td class="text-center py-3 px-4 text-gray-300">${result.students}</td>
+                        <td class="text-center py-3 px-4 text-gray-300">${result.percentShareDisplay}%</td>
+                        <td class="text-center py-3 px-4">
+                            <span class="${Number(result.equityFactor) > 1 ? 'bg-amber-500/20 text-amber-200 border border-amber-400/30' : 'bg-slate-700 text-gray-300 border border-slate-600'} rounded-full px-3 py-1 text-xs font-bold">${result.equityFactorDisplay}x</span>
+                        </td>
+                        <td class="text-center py-3 px-4 font-semibold text-blue-300">${result.weightedPercentDisplay}%</td>
+                        <td class="text-center py-3 px-4 font-bold text-green-400">${result.hoursToClaim}</td>
+                    </tr>
+                `).join('');
+            }
+
+            const weekHeaderRow = getElement('weekHeaderRow');
+            let weekHeaders = '<th class="sticky left-0 z-10 bg-slate-900 text-left py-3 px-4 font-bold text-gray-200 min-w-[220px]">College</th>';
+
+            for (let i = 1; i <= numWeeks; i++) {
+                weekHeaders += `<th class="text-center py-3 px-3 font-bold text-gray-200 min-w-[72px]">W${i}</th>`;
+            }
+
+            weekHeaders += '<th class="text-center py-3 px-3 font-bold text-gray-200 min-w-[96px]">Total</th>';
+            weekHeaderRow.innerHTML = weekHeaders;
+
+            const weeklyTable = getElement('weeklyTable');
+
+            if (results.length === 0) {
+                weeklyTable.innerHTML = `<tr><td colspan="${numWeeks + 2}" class="py-8 px-4 text-center text-gray-400">Enter college data and calculate to see the weekly schedule.</td></tr>`;
+                return;
+            }
+
+            const collegeRows = results.map(result => {
+                const weekCells = result.weeklyHours.map(hours => `
+                    <td class="text-center py-3 px-3 ${hours === 0 ? 'text-slate-500 bg-slate-900/30' : 'text-gray-200'}">${hours}</td>
+                `).join('');
+
+                return `
+                    <tr class="hover:bg-slate-700/70 transition-colors">
+                        <td class="sticky left-0 z-10 bg-slate-800 py-3 px-4 text-gray-100 font-semibold min-w-[220px] border-r border-slate-700">
+                            <div class="flex flex-col">
+                                <span>${escapeHtml(result.name)}</span>
+                                <span class="text-xs text-gray-400">${result.type === 'home' ? 'Home' : 'Visiting'}</span>
+                            </div>
+                        </td>
+                        ${weekCells}
+                        <td class="text-center py-3 px-3 font-bold text-green-400 bg-slate-900/40">${result.hoursToClaim}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const weeklyTotals = Array.from({ length: numWeeks }, (_, weekIndex) => {
+                return results.reduce((sum, result) => sum + (result.weeklyHours[weekIndex] || 0), 0);
+            });
+
+            const totalCells = weeklyTotals.map(total => {
+                const matchesExpected = total === hoursPerWeek;
+                return `<td class="text-center py-3 px-3 font-bold ${matchesExpected ? 'text-emerald-300 bg-emerald-950/30' : 'text-amber-200 bg-amber-950/30'}">${total}</td>`;
+            }).join('');
+
+            const grandTotal = weeklyTotals.reduce((sum, total) => sum + total, 0);
+
+            const totalRow = `
+                <tr class="bg-slate-900/80 border-t-2 border-slate-600">
+                    <td class="sticky left-0 z-10 bg-slate-900 py-3 px-4 text-white font-extrabold min-w-[220px] border-r border-slate-700">
+                        TOTAL TPD HOURS
+                    </td>
+                    ${totalCells}
+                    <td class="text-center py-3 px-3 font-extrabold text-white bg-slate-950">${grandTotal}</td>
+                </tr>
+            `;
+
+            weeklyTable.innerHTML = collegeRows + totalRow;
+        }
+
+        function exportToCSV() {
+            clearMessage();
+
+            if (results.length === 0) {
+                showMessage('Please calculate allocation before exporting.', 'error');
+                return;
+            }
+
+            const unitNumber = getElement('unitNumber').value.trim() || 'N/A';
+            const unitName = getElement('unitName').value.trim() || 'N/A';
+            const hoursPerWeek = toSafeInteger(getElement('hoursPerWeek').value, 8, 1, 40);
+            const numWeeks = toSafeInteger(getElement('numWeeks').value, 18, 1, 52);
+
+            const csvData = results.map(result => {
+                const row = {
+                    'Unit Number': unitNumber,
+                    'Unit Name': unitName,
+                    'Hours Per Week': hoursPerWeek,
+                    'Number of Weeks': numWeeks,
+                    'Small Cohort Threshold Used': currentDynamicThreshold,
+                    'College': result.name,
+                    'College Type': result.type === 'home' ? 'Home' : 'Visiting',
+                    'Students': result.students,
+                    'Percentage Share': result.percentShareDisplay + '%',
+                    'Equity Factor': result.equityFactorDisplay + 'x',
+                    'Weighted Percentage': result.weightedPercentDisplay + '%',
+                    'Hours to Claim': result.hoursToClaim
+                };
+
+                result.weeklyHours.forEach((hours, index) => {
+                    row[`Week ${index + 1}`] = hours;
+                });
+
+                return row;
+            });
+
+            const totalRow = {
+                'Unit Number': unitNumber,
+                'Unit Name': unitName,
+                'Hours Per Week': hoursPerWeek,
+                'Number of Weeks': numWeeks,
+                'Small Cohort Threshold Used': currentDynamicThreshold,
+                'College': 'TOTAL TPD HOURS',
+                'College Type': 'Total',
+                'Students': results.reduce((sum, result) => sum + result.students, 0),
+                'Percentage Share': '100%',
+                'Equity Factor': '',
+                'Weighted Percentage': '100%',
+                'Hours to Claim': results.reduce((sum, result) => sum + result.hoursToClaim, 0)
+            };
+
+            for (let weekIndex = 0; weekIndex < numWeeks; weekIndex++) {
+                totalRow[`Week ${weekIndex + 1}`] = results.reduce((sum, result) => sum + (result.weeklyHours[weekIndex] || 0), 0);
+            }
+
+            csvData.push(totalRow);
+
+            try {
+                window.save_data_to_csv('TPC_Equity_Allocation.csv', csvData);
+                showMessage('CSV export prepared successfully.', 'success');
+            } catch (error) {
+                showMessage('The CSV could not be exported. Please try again.', 'error');
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initializeInputs();
+            updateDisplay();
+
+            getElement('calculateBtn').addEventListener('click', () => calculateAllocation(true));
+            getElement('exportBtn').addEventListener('click', exportToCSV);
+
+            ['hoursPerWeek', 'numWeeks'].forEach(id => {
+                getElement(id).addEventListener('change', () => {
+                    if (results.length > 0) calculateAllocation(false);
+                });
+            });
+        });
+    </script>
+</body>
+</html>
+        ]]>
+        
