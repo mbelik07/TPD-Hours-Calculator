@@ -227,6 +227,7 @@
         </main>
     </div>
 
+
     <script>
         const defaultColleges = [
             { name: 'Home College', students: 0 },
@@ -240,6 +241,7 @@
         let colleges = JSON.parse(JSON.stringify(defaultColleges));
         let results = [];
         let currentDynamicThreshold = 0;
+        let isExporting = false;
 
         function getElement(id) {
             return document.getElementById(id);
@@ -258,6 +260,14 @@
             const parsed = Number.parseInt(value, 10);
             if (Number.isNaN(parsed)) return fallback;
             return Math.min(Math.max(parsed, min), max);
+        }
+
+        function toSafeFilenamePart(value) {
+            return String(value || '')
+                .trim()
+                .replace(/[^a-zA-Z0-9-_]+/g, '_')
+                .replace(/^_+|_+$/g, '')
+                .slice(0, 60) || 'TPC_Equity_Allocation';
         }
 
         function showMessage(message, type) {
@@ -609,18 +619,13 @@
             weeklyTable.innerHTML = collegeRows + totalRow;
         }
 
-        function exportToCSV() {
-            clearMessage();
-
-            if (results.length === 0) {
-                showMessage('Please calculate allocation before exporting.', 'error');
-                return;
-            }
-
+        function buildExportRows() {
             const unitNumber = getElement('unitNumber').value.trim() || 'N/A';
             const unitName = getElement('unitName').value.trim() || 'N/A';
             const hoursPerWeek = toSafeInteger(getElement('hoursPerWeek').value, 8, 1, 40);
             const numWeeks = toSafeInteger(getElement('numWeeks').value, 18, 1, 52);
+            const totalStudents = results.reduce((sum, result) => sum + result.students, 0);
+            const totalClaimHours = results.reduce((sum, result) => sum + result.hoursToClaim, 0);
 
             const csvData = results.map(result => {
                 const row = {
@@ -632,15 +637,15 @@
                     'College': result.name,
                     'College Type': result.type === 'home' ? 'Home' : 'Visiting',
                     'Students': result.students,
-                    'Percentage Share': result.percentShareDisplay + '%',
-                    'Equity Factor': result.equityFactorDisplay + 'x',
-                    'Weighted Percentage': result.weightedPercentDisplay + '%',
+                    'Percentage Share': `${result.percentShareDisplay}%`,
+                    'Equity Factor': `${result.equityFactorDisplay}x`,
+                    'Weighted Percentage': `${result.weightedPercentDisplay}%`,
                     'Hours to Claim': result.hoursToClaim
                 };
 
-                result.weeklyHours.forEach((hours, index) => {
-                    row[`Week ${index + 1}`] = hours;
-                });
+                for (let index = 0; index < numWeeks; index++) {
+                    row[`Week ${index + 1}`] = Number(result.weeklyHours[index] || 0);
+                }
 
                 return row;
             });
@@ -653,24 +658,83 @@
                 'Small Cohort Threshold Used': currentDynamicThreshold,
                 'College': 'TOTAL TPD HOURS',
                 'College Type': 'Total',
-                'Students': results.reduce((sum, result) => sum + result.students, 0),
+                'Students': totalStudents,
                 'Percentage Share': '100%',
                 'Equity Factor': '',
                 'Weighted Percentage': '100%',
-                'Hours to Claim': results.reduce((sum, result) => sum + result.hoursToClaim, 0)
+                'Hours to Claim': totalClaimHours
             };
 
             for (let weekIndex = 0; weekIndex < numWeeks; weekIndex++) {
-                totalRow[`Week ${weekIndex + 1}`] = results.reduce((sum, result) => sum + (result.weeklyHours[weekIndex] || 0), 0);
+                totalRow[`Week ${weekIndex + 1}`] = results.reduce((sum, result) => sum + Number(result.weeklyHours[weekIndex] || 0), 0);
             }
 
             csvData.push(totalRow);
+            return {
+                rows: csvData,
+                filename: `${toSafeFilenamePart(unitNumber)}_${toSafeFilenamePart(unitName)}_TPD_Claiming_Schedule.csv`
+            };
+        }
+
+        async function saveRowsToCsv(filename, rows) {
+            if (typeof window.save_data_to_csv !== 'function') {
+                throw new Error('CSV export service is not available in this environment.');
+            }
+
+            const exportResult = window.save_data_to_csv(filename, rows);
+
+            if (exportResult && typeof exportResult.then === 'function') {
+                await exportResult;
+            }
+
+            return true;
+        }
+
+        async function exportToCSV() {
+            clearMessage();
+
+            if (isExporting) return;
+
+            if (results.length === 0) {
+                calculateAllocation(false);
+            }
+
+            if (results.length === 0) {
+                showMessage('Please enter student numbers and calculate the allocation before exporting.', 'error');
+                return;
+            }
+
+            const expectedTotal = toSafeInteger(getElement('hoursPerWeek').value, 8, 1, 40) * toSafeInteger(getElement('numWeeks').value, 18, 1, 52);
+            const actualTotal = results.reduce((sum, result) => sum + result.hoursToClaim, 0);
+
+            if (actualTotal !== expectedTotal) {
+                calculateAllocation(false);
+            }
+
+            const exportBtn = getElement('exportBtn');
+            const originalButtonContent = exportBtn.innerHTML;
 
             try {
-                window.save_data_to_csv('TPC_Equity_Allocation.csv', csvData);
-                showMessage('CSV export prepared successfully.', 'success');
+                isExporting = true;
+                exportBtn.disabled = true;
+                exportBtn.className = 'bg-slate-600 text-white font-bold py-3 px-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 shadow-lg cursor-wait opacity-80';
+                exportBtn.innerHTML = '<span aria-hidden="true">⏳</span> Preparing CSV';
+
+                const exportPayload = buildExportRows();
+
+                if (!Array.isArray(exportPayload.rows) || exportPayload.rows.length === 0) {
+                    throw new Error('There is no export data to save.');
+                }
+
+                await saveRowsToCsv(exportPayload.filename, exportPayload.rows);
+                showMessage(`CSV export completed successfully: ${exportPayload.filename}`, 'success');
             } catch (error) {
-                showMessage('The CSV could not be exported. Please try again.', 'error');
+                showMessage(error && error.message ? `The CSV could not be exported: ${error.message}` : 'The CSV could not be exported. Please try again.', 'error');
+            } finally {
+                isExporting = false;
+                exportBtn.disabled = false;
+                exportBtn.className = 'bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 shadow-lg hover:shadow-green-900/30';
+                exportBtn.innerHTML = originalButtonContent;
             }
         }
 
@@ -688,6 +752,7 @@
             });
         });
     </script>
+        
 </body>
 </html>
         ]]>
